@@ -3,13 +3,15 @@ dist/
 src/generated/
 uploads/
 coverage/
+*.log
+
+# Secrets: never commit. .env.example (placeholders only) is the exception.
 .env
 .env.*
 !.env.example
-*.log
 
-# Local note with the database connection string (never commit)
+# Local note with the database connection string
 URL.txt
 
+# Vercel CLI link (project ids, local OIDC token in .env.local)
 .vercel
-.env*
