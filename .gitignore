@@ -1,8 +1,9 @@
-node_modules/
-dist/
-src/generated/
-uploads/
-coverage/
+# A leading "/" means only the folder at the project root.
+/node_modules/
+/dist/
+/src/generated/
+/uploads/
+/coverage/
 *.log
 
 # Secrets: never commit. .env.example (placeholders only) is the exception.
@@ -11,7 +12,7 @@ coverage/
 !.env.example
 
 # Local note with the database connection string
-URL.txt
+/URL.txt
 
 # Vercel CLI link (project ids, local OIDC token in .env.local)
-.vercel
+/.vercel
