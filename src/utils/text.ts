@@ -31,6 +31,11 @@ export function normaliseCnic(value: string): string {
   return digits.length === 13 ? `${digits.slice(0, 5)}-${digits.slice(5, 12)}-${digits.slice(12)}` : trimmed;
 }
 
+/** The first word of a name ("Ali Raza Khan" -> "Ali"), for public views. */
+export function firstName(fullName: string): string {
+  return fullName.trim().split(/\s+/)[0] ?? '';
+}
+
 /** 03001234567 -> 0300*****67 (used in public responses). */
 export function maskPhone(phone: string): string {
   return phone.length > 6 ? `${phone.slice(0, 4)}${'*'.repeat(phone.length - 6)}${phone.slice(-2)}` : phone;

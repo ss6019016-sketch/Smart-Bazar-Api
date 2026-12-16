@@ -55,7 +55,7 @@ npm run dev                 # http://localhost:3000
 Check that it works:
 
 - http://localhost:3000/health returns `{"status":"ok","database":"ok",…}`.
-- http://localhost:3000/api/docs is the Swagger UI.
+- http://localhost:3000/api/docs is the Swagger UI (development only; it is not served when `NODE_ENV=production`).
 - http://localhost:3000/api/products is the catalog (`/api/v1/...` works too).
 
 To use it from the Angular app:
@@ -110,17 +110,14 @@ The demo order for Track Order is **SB-261210-4821** with mobile **03001234567**
 
 ## Demo logins
 
-The same logins as the frontend README:
+`npm run seed` creates 7 demo staff (Super Admin `admin@smartbazar.pk`, Manager `manager@smartbazar.pk`, Verification
+Officer `verify@smartbazar.pk`, Sales Staff `sales@smartbazar.pk`, Recovery Officer `recovery@smartbazar.pk` and two
+more officers). Their passwords are in `prisma/seed-data/seed-types.ts` and are for a **local** database only.
 
-| Role                 | Email                  | Password     |
-| -------------------- | ---------------------- | ------------ |
-| Super Admin          | admin@smartbazar.pk    | Admin@123    |
-| Manager              | manager@smartbazar.pk  | Manager@123  |
-| Verification Officer | verify@smartbazar.pk   | Verify@123   |
-| Sales Staff          | sales@smartbazar.pk    | Sales@123    |
-| Recovery Officer     | recovery@smartbazar.pk | Recovery@123 |
-
-Two extra officers, Ayesha Noor (verification) and Kamran Shah (recovery), use the password `Staff@123`.
+**Database guard:** `npm run seed`, `npm run db:reset` and `npm run db:migrate` refuse to run when the database is not on
+this computer (for example the live Neon database) or when `NODE_ENV=production` (`src/config/db-guard.ts`). Set
+`ALLOW_REMOTE_DB_WIPE=yes` only if you really mean to wipe that database. A live database must never have the demo
+accounts: create real staff and deactivate any demo ones.
 
 ## Scripts
 
@@ -172,7 +169,7 @@ Live at **https://smart-bazar-api.vercel.app** (Vercel project `smart-bazar-api`
    - `CORS_ORIGINS=https://<your-frontend>.vercel.app` (plus your own domain);
    - the Cloudinary keys (needed because the server disk is temporary).
    - Keep `ALLOW_DEMO_RESET=false`.
-4. **Seed once, if you want the demo data:** run `npm run seed:prod` from the Render shell, or `railway run npm run seed:prod`. It wipes the database, so never run it on real data.
+4. **Seed once, if you want the demo data:** run `npm run seed:prod` from the Render shell, or `railway run npm run seed:prod`. It wipes the database, so never run it on real data; with `NODE_ENV=production` it refuses unless `ALLOW_REMOTE_DB_WIPE=yes` is set.
 5. **Frontend:** in the Vercel project settings, set the environment variable `API_BASE_URL=https://<your-api-host>/api` and redeploy. `npm run build` bakes it into the bundle.
 
 The app trusts one proxy hop (`trust proxy = 1`), which is right for Render and Railway, so rate limits see the real client IP. It shuts down cleanly on SIGTERM.
@@ -251,7 +248,7 @@ The base path is `/api` (the frontend's `apiBaseUrl`); `/api/v1` is an alias tha
 - Lists return `{ items, total, page, pageSize, totalPages }`.
 - Creates return 201; `void` responses return 204.
 - Exports accept `?format=csv`.
-- Also available: `GET /health` (no prefix), `GET /api/docs` (Swagger UI) and `GET /api/docs.json`.
+- Also available: `GET /health` (no prefix); outside production also `GET /api/docs` (Swagger UI) and `GET /api/docs.json`.
 
 ### Storefront
 

@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { roleCan, type Permission } from '../../contracts/index.js';
 import { actorOf, assertCan } from '../../middlewares/auth.js';
 import { input } from '../../middlewares/validate.js';
 import {
@@ -9,6 +10,15 @@ import {
   recordPaymentSchema,
 } from './finance.schema.js';
 import * as finance from './finance.service.js';
+import { HttpError } from '../../utils/http-error.js';
+
+/** A receipt is listed in the order and customer ledgers, so the roles that see those ledgers may open it. */
+const RECEIPT_PERMISSIONS: readonly Permission[] = [
+  'orders.view',
+  'customers.view',
+  'installments.view',
+  'payments.record',
+];
 
 /** Installments of one customer need customers.view; the full list needs installments.view. */
 export async function installments(req: Request, res: Response): Promise<void> {
@@ -33,6 +43,10 @@ export async function recordPayment(req: Request, res: Response): Promise<void> 
 }
 
 export async function payment(req: Request, res: Response): Promise<void> {
+  const user = actorOf(req);
+  if (!RECEIPT_PERMISSIONS.some((permission) => roleCan(user.role, permission))) {
+    throw new HttpError(403, 'You do not have permission to do this.');
+  }
   const { params } = input(req, paymentIdSchema);
   res.json(await finance.payment(params.paymentId));
 }

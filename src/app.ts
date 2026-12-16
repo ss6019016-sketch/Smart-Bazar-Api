@@ -4,7 +4,7 @@ import express, { Router, type Express } from 'express';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import swaggerUi from 'swagger-ui-express';
-import { env, isTest } from './config/env.js';
+import { env, isProduction, isTest } from './config/env.js';
 import { logger } from './config/logger.js';
 import { openApiDocument } from './docs/openapi.js';
 import { authenticate } from './middlewares/auth.js';
@@ -61,7 +61,7 @@ export function createApp(): Express {
       origin: (origin, done) => done(null, !origin || env.CORS_ORIGINS.includes(origin)),
       credentials: false,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
-      allowedHeaders: ['Content-Type', 'Authorization'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Order-Token'],
       exposedHeaders: ['Content-Disposition'],
       maxAge: 600,
     }),
@@ -74,10 +74,13 @@ export function createApp(): Express {
   app.get('/health', health);
   app.get(`${API_PREFIX}/health`, health);
   app.get(`${API_PREFIX_V1}/health`, health);
-  app.get('/api/docs.json', (_req, res) => {
-    res.json(openApiDocument);
-  });
-  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openApiDocument, { customSiteTitle: 'Smart Bazar API' }));
+  // API docs only outside production: in production they would hand anyone a map of every admin route.
+  if (!isProduction) {
+    app.get('/api/docs.json', (_req, res) => {
+      res.json(openApiDocument);
+    });
+    app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openApiDocument, { customSiteTitle: 'Smart Bazar API' }));
+  }
 
   // Locally stored uploads (when Cloudinary is not configured). Never executed or sniffed by browsers.
   app.use(

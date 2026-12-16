@@ -25,6 +25,7 @@ import { fail } from '../../utils/http-error.js';
 import { customizePlan } from '../../utils/installment.js';
 import { clampPage, pageWindow, toPage } from '../../utils/pagination.js';
 import { normaliseCnic } from '../../utils/text.js';
+import { createViewToken, sameToken } from './view-token.js';
 import { isBlacklisted, upsertFromOrder } from '../customers/customer-match.js';
 import { getSettings } from '../settings/settings.service.js';
 import { type Actor, logActivity, notify } from '../system/audit.js';
@@ -106,6 +107,7 @@ async function buildOrder(
   const order = await tx.order.create({
     data: {
       orderNumber,
+      viewToken: createViewToken(),
       status: 'PLACED',
       source,
       customerId: customer.id,
@@ -182,12 +184,23 @@ async function buildOrder(
 
 /** POST /orders (public checkout). */
 export async function placeOrder(request: CreateOrderRequest): Promise<Order> {
-  return toPublicOrder(await transaction((tx) => buildOrder(tx, request, 'WEBSITE', null, null)));
+  const row = await transaction((tx) => buildOrder(tx, request, 'WEBSITE', null, null));
+  // The token is returned once, here, so only the browser that placed the order can open its success page.
+  return { ...toPublicOrder(row), viewToken: row.viewToken ?? undefined };
 }
 
-/** GET /orders/:orderNumber (order success page): the customer-safe view. */
-export async function publicOrder(orderNumber: string): Promise<Order> {
-  return toPublicOrder(await findOrder(prisma, orderNumber));
+/**
+ * GET /orders/:orderNumber with header X-Order-Token (order success page): the customer-safe view. The order number alone is
+ * guessable, so the view token from POST /orders is required; unknown order, missing token and wrong token
+ * all get the same 404.
+ */
+export async function publicOrder(orderNumber: string, token: string): Promise<Order> {
+  const order = await prisma.order.findUnique({
+    where: { orderNumber: orderNumber.trim().toUpperCase() },
+    include: orderInclude,
+  });
+  if (!order || !sameToken(order.viewToken, token)) fail(404, 'Order not found');
+  return toPublicOrder(order);
 }
 
 /** POST /orders/track: same 404 whether the number is unknown or the phone does not match. */

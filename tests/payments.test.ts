@@ -1,7 +1,8 @@
+import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '../src/prisma/client.js';
 import { toDateKey } from '../src/utils/dates.js';
-import { as, reseed } from './helpers.js';
+import { api, app, as, reseed } from './helpers.js';
 
 beforeAll(reseed);
 
@@ -64,6 +65,11 @@ describe('installments and payments', () => {
     const receipt = await recovery.get(`/admin/payments/${second.body.id}`);
     expect(receipt.status).toBe(200);
     expect(receipt.body.receiptNo).toBe(second.body.receiptNo);
+    // Every role that sees the order or customer ledger may open the receipts listed there.
+    for (const role of ['admin', 'manager', 'verifier', 'sales'] as const) {
+      expect((await (await as(role)).get(`/admin/payments/${second.body.id}`)).status).toBe(200);
+    }
+    expect((await request(app).get(api(`/admin/payments/${second.body.id}`))).status).toBe(401);
     expect(await prisma.notification.count({ where: { type: 'PAYMENT' } })).toBeGreaterThan(0);
   });
 

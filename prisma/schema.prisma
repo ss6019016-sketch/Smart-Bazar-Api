@@ -411,6 +411,8 @@ model Order {
   id                String      @id @default(cuid())
   /// SB-YYMMDD-XXXX
   orderNumber       String      @unique
+  /// Random secret for the public order-success page (header X-Order-Token). Null on older orders.
+  viewToken         String?     @unique
   status            OrderStatus @default(PLACED)
   source            OrderSource @default(WEBSITE)
   customerId        String

@@ -9,7 +9,7 @@ import type {
 import { STATUS_NOTES } from '../../domain/rules.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { fromDbDate } from '../../utils/dates.js';
-import { maskPhone } from '../../utils/text.js';
+import { firstName, maskPhone } from '../../utils/text.js';
 
 export const orderInclude = {
   items: { orderBy: { position: 'asc' } },
@@ -113,7 +113,8 @@ export function toPublicOrder(row: OrderRow): Order {
     orderNumber: admin.orderNumber,
     status: admin.status,
     customer: {
-      fullName: admin.customer.fullName,
+      // First name only: the public views must not reveal who placed an order.
+      fullName: firstName(admin.customer.fullName),
       phone: maskPhone(admin.customer.phone),
       city: admin.customer.city,
       address: '',

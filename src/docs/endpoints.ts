@@ -66,7 +66,14 @@ export const ENDPOINTS: EndpointInfo[] = [
     'CreateOrderRequest',
     201,
   ),
-  e('get', '/orders/:orderNumber', 'Orders (public)', 'Order success page (masked, rate limited)', 'public', 'Order'),
+  e(
+    'get',
+    '/orders/:orderNumber',
+    'Orders (public)',
+    'Order success page: needs header X-Order-Token = viewToken from POST /orders, else 404 (masked, rate limited)',
+    'public',
+    'Order',
+  ),
   e(
     'post',
     '/orders/track',

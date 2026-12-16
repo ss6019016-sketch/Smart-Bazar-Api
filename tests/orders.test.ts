@@ -136,6 +136,52 @@ describe('placing an order (public checkout)', () => {
   });
 });
 
+describe('order success page (public GET /orders/:orderNumber)', () => {
+  it('needs the view token returned by checkout; without it the order cannot be read', async () => {
+    const product = await orderableProduct();
+    const plan = product.installmentPlans[0]!;
+    const placed = await place({
+      customer: { ...CUSTOMER, fullName: 'Hina Tariq Malik', phone: '03334445556', cnic: '' },
+      items: [{ productId: product.id, quantity: 1, tenureMonths: plan.tenureMonths, advance: plan.advance }],
+    });
+    expect(placed.status).toBe(201);
+    const { orderNumber, viewToken } = placed.body as { orderNumber: string; viewToken: string };
+    expect(viewToken).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect(placed.body.customer.fullName).toBe('Hina');
+
+    const missing = await request(app).get(api(`/orders/${orderNumber}`));
+    const wrong = await request(app)
+      .get(api(`/orders/${orderNumber}`))
+      .set('X-Order-Token', 'x'.repeat(32));
+    const unknown = await request(app).get(api('/orders/SB-990101-0000')).set('X-Order-Token', viewToken);
+    for (const res of [missing, wrong, unknown]) expect(res.status).toBe(404);
+    expect(missing.body).toEqual(unknown.body);
+    expect(wrong.body).toEqual(unknown.body);
+
+    const ok = await request(app)
+      .get(api(`/orders/${orderNumber.toLowerCase()}`))
+      .set('X-Order-Token', viewToken);
+    // The token is only read from the header, never from the URL.
+    const inQuery = await request(app).get(api(`/orders/${orderNumber}?t=${viewToken}`));
+    expect(inQuery.status).toBe(404);
+    expect(ok.status).toBe(200);
+    expect(ok.body.orderNumber).toBe(orderNumber);
+    expect(ok.body.customer.fullName).toBe('Hina');
+    expect(ok.body.customer.address).toBe('');
+    expect(ok.body.viewToken).toBeUndefined();
+
+    const admin = await as('admin');
+    const adminView = await admin.get(`/admin/orders/${orderNumber}`);
+    expect(adminView.body.customer.fullName).toBe('Hina Tariq Malik');
+    expect(adminView.body.viewToken).toBeUndefined();
+  });
+
+  it('cannot open seeded or older orders that have no token', async () => {
+    const res = await request(app).get(api('/orders/SB-261210-4821')).set('X-Order-Token', 'anything');
+    expect(res.status).toBe(404);
+  });
+});
+
 describe('tracking an order', () => {
   it('finds the demo order with order number + mobile and returns safe fields only', async () => {
     const res = await request(app)
@@ -146,6 +192,8 @@ describe('tracking an order', () => {
     expect(res.body.customer.cnic).toBeUndefined();
     expect(res.body.customer.address).toBe('');
     expect(res.body.customer.phone).toMatch(/\*/);
+    expect(res.body.customer.fullName).not.toContain(' ');
+    expect(res.body.viewToken).toBeUndefined();
     for (const event of res.body.history) expect(event.by).toBe('');
   });
 

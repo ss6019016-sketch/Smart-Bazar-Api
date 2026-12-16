@@ -120,6 +120,11 @@ export interface Order {
   createdAt: string;
   estimatedDelivery: string;
   deliveredAt?: string;
+  /**
+   * Only in the POST /orders response: the secret that opens the order-success page
+   * (GET /orders/:orderNumber with header X-Order-Token). Never returned anywhere else.
+   */
+  viewToken?: string;
 }
 
 // ---------------------------------------------------------------- Admin-only order data

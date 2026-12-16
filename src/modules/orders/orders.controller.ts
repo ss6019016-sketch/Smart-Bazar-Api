@@ -31,7 +31,9 @@ export async function place(req: Request, res: Response): Promise<void> {
 
 export async function publicOrder(req: Request, res: Response): Promise<void> {
   const { params } = input(req, publicOrderSchema);
-  res.json(await orders.publicOrder(params.orderNumber));
+  // A header, not a query parameter, so the secret never lands in request logs or browser history.
+  const token = req.get('x-order-token')?.trim().slice(0, 100) ?? '';
+  res.json(await orders.publicOrder(params.orderNumber, token));
 }
 
 export async function track(req: Request, res: Response): Promise<void> {
