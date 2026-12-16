@@ -1,0 +1,12 @@
+# Never upload secrets or local files to Vercel. Leading "/" = only the folder at the project root.
+.env
+.env.*
+!.env.example
+/URL.txt
+/node_modules
+/dist
+/src/generated
+/uploads
+/coverage
+/tests
+*.log

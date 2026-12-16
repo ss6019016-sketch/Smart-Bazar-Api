@@ -1,0 +1,15 @@
+node_modules/
+dist/
+src/generated/
+uploads/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+
+# Local note with the database connection string (never commit)
+URL.txt
+
+.vercel
+.env*
