@@ -148,6 +148,7 @@ export function buildSeed(now: Date): DbSchema {
     ...structuredClone(product),
     sku: `${product.id.split('-')[0].toUpperCase()}-${product.id.split('-')[1]}`,
     stockQuantity: 0,
+    reservedQuantity: 0,
     lowStockThreshold: 5,
     isActive: true,
     seo: { title: `${product.name} on Installments`, description: product.shortDescription },

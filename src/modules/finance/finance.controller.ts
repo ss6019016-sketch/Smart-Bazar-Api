@@ -8,7 +8,9 @@ import {
   listInstallmentsSchema,
   paymentIdSchema,
   recordPaymentSchema,
+  recordRefundSchema,
 } from './finance.schema.js';
+import * as refunds from './refunds.service.js';
 import * as finance from './finance.service.js';
 import { HttpError } from '../../utils/http-error.js';
 
@@ -58,4 +60,9 @@ export async function summary(_req: Request, res: Response): Promise<void> {
 export async function customerLedger(req: Request, res: Response): Promise<void> {
   const { params } = input(req, customerLedgerSchema);
   res.json(await finance.customerLedger(params.customerId));
+}
+
+export async function recordRefund(req: Request, res: Response): Promise<void> {
+  const { params, body } = input(req, recordRefundSchema);
+  res.status(201).json(await refunds.recordRefund(actorOf(req), params.orderNumber, body));
 }

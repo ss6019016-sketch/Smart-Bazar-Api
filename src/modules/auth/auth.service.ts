@@ -4,7 +4,7 @@ import type { AuthSession, ProfileUpdate } from '../../contracts/index.js';
 import { env } from '../../config/env.js';
 import { prisma, transaction } from '../../prisma/client.js';
 import { fail } from '../../utils/http-error.js';
-import { logActivity } from '../system/audit.js';
+import { logActivity, notify } from '../system/audit.js';
 import { loadStaffUser } from '../staff/staff.mapper.js';
 import { hashRefreshToken, newRefreshToken, refreshTtlMs, signAccessToken } from './tokens.js';
 
@@ -17,6 +17,53 @@ export interface SessionResponse extends AuthSession {
 export interface ClientInfo {
   ip: string;
   userAgent: string;
+}
+
+/** Wrong passwords in a row that lock an account, and for how long. */
+export const MAX_FAILED_LOGINS = 5;
+export const LOCK_MINUTES = 15;
+
+const lockedMessage = (until: Date) =>
+  `Too many wrong passwords. This account is locked for ${Math.max(1, Math.ceil((until.getTime() - Date.now()) / 60_000))} more minute(s). Please try again later or ask an administrator to reset the password.`;
+
+/**
+ * Counts a wrong password. The 5th in a row locks the account for 15 minutes, writes the activity log and
+ * tells the staff managers (SECURITY notification). Returns the lock end when this attempt locked it.
+ */
+async function registerFailedLogin(
+  user: { id: string; name: string; email: string },
+  client: ClientInfo,
+): Promise<Date | null> {
+  const { failedLogins } = await prisma.user.update({
+    where: { id: user.id },
+    data: { failedLogins: { increment: 1 } },
+    select: { failedLogins: true },
+  });
+  if (failedLogins < MAX_FAILED_LOGINS) return null;
+  const until = new Date(Date.now() + LOCK_MINUTES * 60_000);
+  // Only the request that reaches the limit locks (and reports) it, even when several arrive together.
+  const locked = await prisma.user.updateMany({
+    where: { id: user.id, failedLogins: { gte: MAX_FAILED_LOGINS } },
+    data: { failedLogins: 0, lockedUntil: until },
+  });
+  if (locked.count === 0) return until;
+  await transaction(async (tx) => {
+    await logActivity(
+      tx,
+      user,
+      'LOGIN_LOCKED',
+      'staff',
+      user.id,
+      `${user.name} was locked out for ${LOCK_MINUTES} minutes after ${MAX_FAILED_LOGINS} wrong passwords (IP ${client.ip || 'unknown'})`,
+    );
+    await notify(tx, {
+      type: 'SECURITY',
+      title: `${user.name} was locked out`,
+      message: `${MAX_FAILED_LOGINS} wrong passwords in a row for ${user.email}. If this was not them, reset the password.`,
+      link: '/admin/staff',
+    });
+  });
+  return until;
 }
 
 /** Compared against when the email is unknown, so both cases take the same time. */
@@ -64,14 +111,23 @@ export async function login(
 ): Promise<SessionResponse> {
   const user = await prisma.user.findUnique({ where: { email } });
   const matches = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
+  if (user?.lockedUntil && user.lockedUntil > new Date()) {
+    // Locked: not even the right password works until the lock ends (or an administrator resets it).
+    fail(429, lockedMessage(user.lockedUntil));
+  }
   if (!user || !matches) {
+    const lockedUntil = user ? await registerFailedLogin(user, client) : null;
+    if (lockedUntil) fail(429, lockedMessage(lockedUntil));
     fail(401, 'Incorrect email or password.');
   }
   if (!user.isActive) {
     fail(403, 'This account has been deactivated. Please contact your administrator.');
   }
   await transaction(async (tx) => {
-    await tx.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+    await tx.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: new Date(), failedLogins: 0, lockedUntil: null },
+    });
     await logActivity(tx, user, 'LOGIN', 'staff', user.id, `${user.name} signed in`);
   });
   return issueSession(user, remember, randomUUID(), client);

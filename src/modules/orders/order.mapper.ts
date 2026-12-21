@@ -10,6 +10,7 @@ import { STATUS_NOTES } from '../../domain/rules.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { fromDbDate } from '../../utils/dates.js';
 import { firstName, maskPhone } from '../../utils/text.js';
+import { documentUrl } from '../uploads/document-url.js';
 
 export const orderInclude = {
   items: { orderBy: { position: 'asc' } },
@@ -84,7 +85,7 @@ export function toAdminOrder(row: OrderRow): AdminOrder {
         id: doc.id,
         kind: doc.kind as DocumentKind,
         name: doc.name,
-        url: doc.url,
+        url: documentUrl(doc),
         uploadedAt: doc.uploadedAt.toISOString(),
         uploadedBy: doc.uploadedBy,
       })),

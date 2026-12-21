@@ -32,6 +32,7 @@ import { type Actor, logActivity, notify } from '../system/audit.js';
 import { orderInclude, toAdminOrder, toPublicOrder, type OrderRow } from './order.mapper.js';
 import { uniqueOrderNumber } from './order-number.js';
 import { applyStatus, findOrder, type WorkflowActor } from './workflow.js';
+import { availableOf } from '../inventory/stock.js';
 
 // ================================================================ placing orders
 
@@ -72,7 +73,7 @@ async function buildOrder(
       include: lineProductInclude,
     });
     const plan = product?.installmentPlans.find((p) => p.tenureMonths === line.tenureMonths);
-    if (!product || !plan || !product.isActive || !product.category.isActive || product.stockQuantity < line.quantity) {
+    if (!product || !plan || !product.isActive || !product.category.isActive || availableOf(product) < line.quantity) {
       fail(422, `${product?.name ?? 'A product'} is no longer available on this plan.`);
     }
     if (line.advance > product.price) {
@@ -96,11 +97,12 @@ async function buildOrder(
     city: request.customer.city,
     address: request.customer.address,
   };
-  const { customer, duplicates } = await upsertFromOrder(tx, customerData);
+  const { customer, duplicates, addressChanged } = await upsertFromOrder(tx, customerData, Boolean(actor));
   const flags: OrderFlag[] = [];
   const blacklisted = customer.tags.includes('BLACKLISTED') || (await isBlacklisted(tx, customer.phone, cnic));
   if (blacklisted) flags.push('BLACKLISTED_CUSTOMER');
   if (duplicates.length) flags.push('DUPLICATE_CUSTOMER');
+  if (addressChanged) flags.push('ADDRESS_CHANGED');
 
   const sum = (pick: (l: (typeof lines)[number]) => number) => lines.reduce((total, l) => total + pick(l), 0);
   const notes = request.customer.notes?.trim() ?? '';
@@ -175,7 +177,7 @@ async function buildOrder(
     await notify(tx, {
       type: 'BLACKLIST',
       title: `Blacklisted customer placed ${orderNumber}`,
-      message: `${customer.fullName} (${customer.phone}) is on the blacklist. Review before calling.`,
+      message: `${customer.fullName} (${customer.city}) is on the blacklist. Review the customer profile before calling.`,
       link: `/admin/orders/${orderNumber}`,
     });
   }

@@ -63,6 +63,7 @@ export function toAdminProduct(row: ProductRow): AdminProduct {
     createdAt: row.createdAt.toISOString(),
     sku: row.sku,
     stockQuantity: row.stockQuantity,
+    reservedQuantity: row.reservedQuantity,
     lowStockThreshold: row.lowStockThreshold,
     isActive: row.isActive,
     seo: { title: row.seoTitle, description: row.seoDescription },

@@ -3,6 +3,7 @@
 /dist/
 /src/generated/
 /uploads/
+/private-uploads/
 /coverage/
 *.log
 

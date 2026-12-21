@@ -130,6 +130,34 @@ describe('installments and payments', () => {
     expect(after.status).toBe('OVERDUE');
   });
 
+  it('waiving a late fee that is due needs a reason, and the fee never goes above the cap', async () => {
+    const installment = await prisma.installment.findFirstOrThrow({
+      where: { status: 'OVERDUE', lateFee: 0, paidAmount: 0, dueDate: { lt: new Date(Date.now() - 10 * 86_400_000) } },
+    });
+    const recovery = await as('recovery');
+    const body = { installmentId: installment.id, amount: 100, method: 'CASH', date: today(), applyLateFee: false };
+    const silent = await recovery.post('/admin/payments', body);
+    expect(silent.status).toBe(422);
+    expect(silent.body.message).toContain('waived');
+    expect((await recovery.post('/admin/payments', { ...body, note: 'First delay, manager agreed' })).status).toBe(201);
+
+    // A 50% fee capped at Rs 200.
+    const admin = await as('admin');
+    const settings = (await admin.get('/admin/settings')).body;
+    const capped = {
+      ...settings,
+      lateFee: { ...settings.lateFee, enabled: true, type: 'PERCENT', value: 50, maxAmount: 200 },
+    };
+    expect((await admin.put('/admin/settings', capped)).status).toBe(200);
+    const other = await prisma.installment.findFirstOrThrow({
+      where: { status: 'OVERDUE', lateFee: 0, paidAmount: 0, id: { not: installment.id }, amount: { gt: 1000 } },
+    });
+    const paid = await recovery.post('/admin/payments', { ...body, installmentId: other.id, applyLateFee: true });
+    expect(paid.status).toBe(201);
+    expect((await prisma.installment.findUniqueOrThrow({ where: { id: other.id } })).lateFee).toBe(200);
+    expect((await admin.put('/admin/settings', settings)).status).toBe(200);
+  });
+
   it('only roles with payments.record may record payments', async () => {
     const installment = await openInstallment();
     const verifier = await as('verifier');

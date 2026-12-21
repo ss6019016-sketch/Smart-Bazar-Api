@@ -99,6 +99,33 @@ export interface RecordPaymentRequest {
   applyLateFee: boolean;
 }
 
+/** Money given back on a returned or cancelled order (kept apart from payments). */
+export interface Refund {
+  id: string;
+  orderId: string;
+  orderNumber: string;
+  customerId: string;
+  customerName: string;
+  amount: number;
+  method: PaymentMethod;
+  /** YYYY-MM-DD */
+  date: string;
+  /** REF-YYMMDD-NNNN or the number of the paper voucher. */
+  receiptNo: string;
+  reason: string;
+  recordedByName: string;
+  createdAt: string;
+}
+
+/** Body of POST /admin/orders/:orderNumber/refunds. */
+export interface RecordRefundRequest {
+  amount: number;
+  method: PaymentMethod;
+  date: string;
+  receiptNo: string;
+  reason: string;
+}
+
 /** Body of POST /admin/installments/:id/follow-ups. */
 export interface FollowUpInput {
   note: string;
@@ -116,12 +143,18 @@ export interface Ledger {
   nextDue: { date: string; amount: number } | null;
   installments: Installment[];
   payments: Payment[];
+  /** Money given back (returned or cancelled orders). `paid` stays what came in. */
+  refunded: number;
+  refunds: Refund[];
 }
 
 /** GET /admin/finance/summary */
 export interface FinanceSummary {
   collectedToday: number;
   collectedThisMonth: number;
+  /** Refunds given this month, and collected minus refunds. */
+  refundedThisMonth: number;
+  netThisMonth: number;
   expectedThisMonth: number;
   overdueTotal: number;
   overdueCount: number;
@@ -144,5 +177,7 @@ export function lateFeeDue(
   if (!rule.enabled || installment.lateFee > 0 || daysBetween(installment.dueDate, onDate) <= rule.graceDays) {
     return 0;
   }
-  return rule.type === 'FIXED' ? rule.value : Math.round((installment.amount * rule.value) / 100);
+  const fee = rule.type === 'FIXED' ? rule.value : Math.round((installment.amount * rule.value) / 100);
+  // Settings saved before the cap existed have no maxAmount: no cap.
+  return rule.maxAmount ? Math.min(fee, rule.maxAmount) : fee;
 }

@@ -12,7 +12,7 @@ import type { Tx } from '../../prisma/client.js';
 import { addDays, fromDbDate, todayKey, toDateKey, toDbDate } from '../../utils/dates.js';
 import { fail } from '../../utils/http-error.js';
 import { createSchedule, rebaseSchedule, recordAdvance, removeUnpaid } from '../finance/schedule.js';
-import { moveStock } from '../inventory/stock.js';
+import { availableOf, moveStock, releaseStock, reserveStock } from '../inventory/stock.js';
 import { logActivity, notify } from '../system/audit.js';
 import { orderInclude, type OrderRow } from './order.mapper.js';
 
@@ -39,7 +39,8 @@ export function isVerificationComplete(order: OrderRow): boolean {
  *  3. VERIFIED / APPROVED need the six required checks;
  *  4. REJECTED / CANCELLED / RETURNED need a reason;
  *  5. APPROVED is refused for blacklisted customers;
- *  6. DISPATCHED needs stock for every line.
+ *  6. APPROVED holds the stock of every line (422 when not enough is available), DISPATCHED turns
+ *     the hold into a sale, CANCELLED after approval gives it back.
  * Then the side effects (schedule, stock, payments), the history entry, the activity log and the
  * notification are written.
  */
@@ -79,6 +80,22 @@ export async function applyStatus(
       }
     }
   }
+  if (target === 'APPROVED') {
+    for (const line of order.items) {
+      const product = line.productId
+        ? await tx.product.findUnique({
+            where: { id: line.productId },
+            select: { stockQuantity: true, reservedQuantity: true },
+          })
+        : null;
+      if (!product || availableOf(product) < line.quantity) {
+        fail(
+          422,
+          `Not enough stock to approve ${line.name}: ${Math.max(0, product ? availableOf(product) : 0)} available.`,
+        );
+      }
+    }
+  }
 
   // Claim the order: fails when someone else changed its status in the meantime.
   const now = new Date();
@@ -113,11 +130,16 @@ export async function applyStatus(
       const base = current > minimum ? current : minimum;
       await tx.order.update({ where: { id: order.id }, data: { estimatedDelivery: toDbDate(base) } });
       await createSchedule(tx, { id: order.id, customerId: order.customerId, items: scheduleItems }, base);
+      for (const line of order.items) {
+        if (line.productId) await reserveStock(tx, line.productId, line.quantity, line.name);
+      }
       break;
     }
     case 'DISPATCHED':
       for (const line of order.items) {
         if (line.productId) {
+          // The units held at approval leave the shelf now.
+          await releaseStock(tx, line.productId, line.quantity, false);
           await moveStock(
             tx,
             line.productId,
@@ -146,6 +168,11 @@ export async function applyStatus(
       await removeUnpaid(tx, order.id);
       break;
     case 'CANCELLED':
+      if (order.status === 'APPROVED') {
+        for (const line of order.items) {
+          if (line.productId) await releaseStock(tx, line.productId, line.quantity);
+        }
+      }
       await removeUnpaid(tx, order.id);
       break;
     default:

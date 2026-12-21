@@ -28,6 +28,7 @@ export const siteSettingsSchema = z.object({
   hours: text(200),
   social: z.object({ facebook: url, instagram: url, tiktok: url, youtube: url }),
   announcement: z.object({ enabled: z.boolean(), text: text(300) }),
+  showRatings: z.boolean().default(false),
   deliveryCities: z
     .array(
       z.object({
@@ -45,6 +46,8 @@ export const siteSettingsSchema = z.object({
     type: z.enum(['FIXED', 'PERCENT']),
     value: z.number().min(0).max(1_000_000),
     graceDays: z.number().int().min(0).max(365),
+    maxAmount: z.number().int().min(0).max(1_000_000).default(0),
+    charity: z.boolean().default(false),
   }),
   seo: z.object({ title: text(200), description: text(500) }),
   whatsappTemplates: templates,

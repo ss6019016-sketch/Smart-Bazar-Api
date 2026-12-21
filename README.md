@@ -23,6 +23,8 @@ The JSON shapes are the frontend's own models (`src/contracts/*.model.ts` are co
 9. [Rules the server enforces](#rules-the-server-enforces)
 10. [All endpoints](#all-endpoints)
 
+Running it in production (deploys, migrations, staging, monitoring, backups): [docs/OPERATIONS.md](docs/OPERATIONS.md).
+
 ## Run it on Windows
 
 You need **Node.js 22 or newer** and a **PostgreSQL** database. Use one of these two options.
@@ -30,7 +32,9 @@ You need **Node.js 22 or newer** and a **PostgreSQL** database. Use one of these
 **Option A: local PostgreSQL**
 
 1. Install PostgreSQL 16+ from postgresql.org (the installer asks for a password for the `postgres` user).
-2. Open _SQL Shell (psql)_ or pgAdmin and run `CREATE DATABASE smart_bazar;`.
+2. Open _SQL Shell (psql)_ or pgAdmin and run `CREATE DATABASE smart_bazar;`, then
+   `ALTER DATABASE smart_bazar SET timezone TO 'UTC';` (do the same for `smart_bazar_test`). Neon runs in UTC, and
+   Prisma sends dates as UTC: a server set to your local timezone compares them several hours off.
 3. Your connection string is `postgresql://postgres:<your password>@localhost:5432/smart_bazar`.
 
 **Option B: Neon (free hosted PostgreSQL, nothing to install)**
@@ -84,6 +88,8 @@ All of them are in `.env.example`. They are validated with Zod when the app star
 | `BCRYPT_ROUNDS`                                                                             | `12`                                          | Password hashing cost.                                                                                                                                                                                     |
 | `RATE_LIMIT_WINDOW_MINUTES`, `RATE_LIMIT_MAX`                                               | `15`, `600`                                   | General limit per IP.                                                                                                                                                                                      |
 | `LOGIN_RATE_LIMIT_MAX`, `TRACK_RATE_LIMIT_MAX`                                              | `10`, `20`                                    | Stricter limits for sign-in and order tracking (same window).                                                                                                                                              |
+| `BLOB_READ_WRITE_TOKEN`                                                                     | empty                                         | Vercel Blob **public** store for product, banner and logo images (store `smart-bazar-images`). Set by `vercel storage connect`. Used first when set.                                                       |
+| `DOCUMENTS_READ_WRITE_TOKEN`                                                                | empty                                         | Vercel Blob **private** store for CNIC photos and other documents (store `smart-bazar-documents`). Files there have no public link; staff open them through `GET /admin/documents/:id/file`.               |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_FOLDER` | empty                                         | When all three keys are set, uploads go to Cloudinary. Otherwise they are saved under `UPLOAD_DIR` and served from `/uploads` (fine for development; on Render/Railway the disk is wiped on every deploy). |
 | `UPLOAD_DIR`, `UPLOAD_MAX_MB`                                                               | `uploads`, `5`                                | Local upload folder and size limit. Allowed types: PNG, JPG, GIF, WebP, SVG, PDF (checked by content, not by file name).                                                                                   |
 | `ALLOW_DEMO_RESET`                                                                          | `false`                                       | Enables `POST /admin/demo/reset`. The server refuses to start with it in production.                                                                                                                       |
@@ -113,6 +119,10 @@ The demo order for Track Order is **SB-261210-4821** with mobile **03001234567**
 `npm run seed` creates 7 demo staff (Super Admin `admin@smartbazar.pk`, Manager `manager@smartbazar.pk`, Verification
 Officer `verify@smartbazar.pk`, Sales Staff `sales@smartbazar.pk`, Recovery Officer `recovery@smartbazar.pk` and two
 more officers). Their passwords are in `prisma/seed-data/seed-types.ts` and are for a **local** database only.
+
+**Sign-in protection:** 5 wrong passwords in a row lock an account for 15 minutes (activity log + a `SECURITY`
+notification for staff managers; a password reset lifts it). Sign-in, order look-up and form rate limits are counted
+in PostgreSQL (`RateLimitHit`, `src/middlewares/rate-limit-store.ts`) so all serverless instances share them.
 
 **Database guard:** `npm run seed`, `npm run db:reset` and `npm run db:migrate` refuse to run when the database is not on
 this computer (for example the live Neon database) or when `NODE_ENV=production` (`src/config/db-guard.ts`). Set
@@ -151,8 +161,9 @@ Live at **https://smart-bazar-api.vercel.app** (Vercel project `smart-bazar-api`
 - `.vercelignore` keeps `.env`, `node_modules`, `dist` and the tests out of the upload.
 - Production variables are set in Vercel (Project → Settings → Environment Variables): `DATABASE_URL` (Neon pooled), `DIRECT_URL`, `JWT_SECRET`, `JWT_REFRESH_SECRET` (own random values, not the ones in your local `.env`), `NODE_ENV=production`, `CORS_ORIGINS` (the frontend's Vercel domains), `APP_TIMEZONE`, `LOG_LEVEL`, `ALLOW_DEMO_RESET=false`.
 - Redeploy after a change: `npx vercel deploy --prod` from this folder. Run migrations yourself first when the schema changes (`npx prisma migrate deploy`, it uses `DIRECT_URL`).
-- **Uploads** need the Cloudinary keys on Vercel (there is no lasting disk). Until they are added, upload requests answer 503 with a clear message; everything else works.
-- There is no always-on timer on Vercel: the daily jobs (overdue reminders, installment statuses) run when the admin panel loads its notifications.
+- **Uploads** go to Vercel Blob: images to the public store `smart-bazar-images` (`BLOB_READ_WRITE_TOKEN`), CNIC photos and documents to the private store `smart-bazar-documents` (`DOCUMENTS_READ_WRITE_TOKEN`). Both stores are connected to the project in every environment. Without a store the upload answers 503 with a clear message (there is no lasting disk on Vercel). A request body is at most 4.5 MB on Vercel, so the limit there is 4 MB; the admin panel shrinks large photos before sending them.
+- **Daily jobs** (overdue reminders, installment statuses) run from the private scheduled function `api/daily-jobs.js` (Vercel Schedules, `schedules.daily-jobs` in `vercel.json`, 09:00 Asia/Karachi). They also still run when the admin panel loads its notifications, and a `JobRun` row makes sure they run once a day. Run it by hand with `vercel schedules invoke daily-jobs`.
+- **Migrations before the deploy**: when `prisma/migrations` has new folders, run `npx prisma migrate deploy` with `DIRECT_URL` set to the Neon direct string first (best on a Neon branch, then on the main branch), then deploy the code.
 
 ## Deploying (Render or Railway + Neon)
 

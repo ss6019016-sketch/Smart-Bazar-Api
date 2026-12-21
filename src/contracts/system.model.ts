@@ -1,3 +1,5 @@
+import type { Permission } from './staff.model.js';
+
 // ---------------------------------------------------------------- Notifications
 
 export const NOTIFICATION_TYPES = [
@@ -8,6 +10,8 @@ export const NOTIFICATION_TYPES = [
   'LOW_STOCK',
   'BLACKLIST',
   'PAYMENT',
+  'SECURITY',
+  'CONTACT_MESSAGE',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -19,7 +23,66 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   LOW_STOCK: 'Low stock',
   BLACKLIST: 'Blacklist warning',
   PAYMENT: 'Payment',
+  SECURITY: 'Security',
+  CONTACT_MESSAGE: 'Contact message',
 };
+
+/**
+ * Who sees each kind of notification: staff whose role has the permission. Keeps finance, recovery and
+ * security alerts away from roles that have no business with them.
+ */
+export const NOTIFICATION_PERMISSIONS: Record<NotificationType, Permission> = {
+  NEW_ORDER: 'orders.view',
+  ORDER_STATUS: 'orders.view',
+  VERIFICATION_DUE: 'orders.verify',
+  OVERDUE: 'recovery.manage',
+  LOW_STOCK: 'inventory.manage',
+  BLACKLIST: 'orders.verify',
+  PAYMENT: 'installments.view',
+  SECURITY: 'staff.manage',
+  CONTACT_MESSAGE: 'content.manage',
+};
+
+// ---------------------------------------------------------------- Contact inbox
+
+export const CONTACT_STATUSES = ['NEW', 'REPLIED', 'CLOSED'] as const;
+export type ContactStatus = (typeof CONTACT_STATUSES)[number];
+
+export const CONTACT_STATUS_LABELS: Record<ContactStatus, string> = {
+  NEW: 'New',
+  REPLIED: 'Replied',
+  CLOSED: 'Closed',
+};
+
+/** A message from the website contact form, as the admin inbox shows it. */
+export interface AdminContactMessage {
+  id: string;
+  ticketId: string;
+  name: string;
+  phone: string;
+  email: string;
+  subject: string;
+  message: string;
+  status: ContactStatus;
+  internalNote: string;
+  handledByName: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Query of GET /admin/contact-messages. */
+export interface ContactMessageListQuery {
+  page?: number;
+  pageSize?: number;
+  status?: ContactStatus;
+  search?: string;
+}
+
+/** Body of PATCH /admin/contact-messages/:id. */
+export interface ContactMessageUpdate {
+  status: ContactStatus;
+  internalNote: string;
+}
 
 export interface AdminNotification {
   id: string;
@@ -53,6 +116,7 @@ export const ACTIVITY_ACTIONS = [
   'CONTENT_UPDATED',
   'STAFF_UPDATED',
   'DEMO_RESET',
+  'LOGIN_LOCKED',
 ] as const;
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 
@@ -75,6 +139,7 @@ export const ACTIVITY_ACTION_LABELS: Record<ActivityAction, string> = {
   CONTENT_UPDATED: 'Content updated',
   STAFF_UPDATED: 'Staff updated',
   DEMO_RESET: 'Demo data reset',
+  LOGIN_LOCKED: 'Account locked',
 };
 
 export interface ActivityEntry {
@@ -123,6 +188,10 @@ export interface LateFeeRule {
   value: number;
   /** Days after the due date before a late fee applies. */
   graceDays: number;
+  /** Highest late fee on one installment in Rs (0 = no cap). Matters most for PERCENT fees. */
+  maxAmount: number;
+  /** Late fees are given to charity (said on the terms page and on receipts). */
+  charity: boolean;
 }
 
 export interface SiteSettings {
@@ -141,6 +210,8 @@ export interface SiteSettings {
   hours: string;
   social: { facebook: string; instagram: string; tiktok: string; youtube: string };
   announcement: { enabled: boolean; text: string };
+  /** Show product star ratings and review counts in the shop. Off until there are real reviews. */
+  showRatings: boolean;
   deliveryCities: DeliveryCity[];
   defaultTenures: number[];
   /** Suggested minimum advance as a percent of the cash price. */

@@ -1,4 +1,12 @@
-import type { AdminNotification, NotificationType, Page } from '../../contracts/index.js';
+import {
+  NOTIFICATION_PERMISSIONS,
+  NOTIFICATION_TYPES,
+  roleCan,
+  type AdminNotification,
+  type NotificationType,
+  type Page,
+  type Role,
+} from '../../contracts/index.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { prisma } from '../../prisma/client.js';
 import { clampPage, pageWindow, toPage } from '../../utils/pagination.js';
@@ -14,12 +22,21 @@ export interface NotificationQuery {
 
 const searchWords = (search?: string) => (search ?? '').trim().split(/\s+/).filter(Boolean);
 
-/** GET /admin/notifications: newest first, with the total unread count for the bell. */
-export async function list(query: NotificationQuery): Promise<Page<AdminNotification> & { unread: number }> {
+/** The notification types a role may see (NOTIFICATION_PERMISSIONS). */
+export function visibleTypes(role: Role): NotificationType[] {
+  return NOTIFICATION_TYPES.filter((type) => roleCan(role, NOTIFICATION_PERMISSIONS[type]));
+}
+
+/** GET /admin/notifications: newest first, with the unread count for the bell; only the types the role may see. */
+export async function list(
+  role: Role,
+  query: NotificationQuery,
+): Promise<Page<AdminNotification> & { unread: number }> {
   await runDailyJobs();
+  const types = visibleTypes(role);
   const where: Prisma.NotificationWhereInput = {
+    type: { in: query.type ? types.filter((t) => t === query.type) : types },
     ...(query.unreadOnly ? { read: false } : {}),
-    ...(query.type ? { type: query.type } : {}),
     AND: searchWords(query.search).map((word) => ({
       OR: [{ title: { contains: word, mode: 'insensitive' } }, { message: { contains: word, mode: 'insensitive' } }],
     })),
@@ -27,7 +44,7 @@ export async function list(query: NotificationQuery): Promise<Page<AdminNotifica
   const window = pageWindow(query.page, query.pageSize);
   const [total, unread] = await Promise.all([
     prisma.notification.count({ where }),
-    prisma.notification.count({ where: { read: false } }),
+    prisma.notification.count({ where: { read: false, type: { in: types } } }),
   ]);
   const page = clampPage(total, window.page, window.pageSize);
   const rows = await prisma.notification.findMany({
@@ -40,11 +57,12 @@ export async function list(query: NotificationQuery): Promise<Page<AdminNotifica
   return { ...toPage(items, total, page, window.pageSize), unread };
 }
 
-/** POST /admin/notifications/read: marks some or all as read and returns the unread count left. */
-export async function markRead(ids: string[] | 'all'): Promise<number> {
+/** POST /admin/notifications/read: marks some or all (of the visible ones) as read; returns the unread count left. */
+export async function markRead(role: Role, ids: string[] | 'all'): Promise<number> {
+  const type = { in: visibleTypes(role) };
   await prisma.notification.updateMany({
-    where: ids === 'all' ? { read: false } : { id: { in: ids }, read: false },
+    where: ids === 'all' ? { read: false, type } : { id: { in: ids }, read: false, type },
     data: { read: true },
   });
-  return prisma.notification.count({ where: { read: false } });
+  return prisma.notification.count({ where: { read: false, type } });
 }

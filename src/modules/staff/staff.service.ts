@@ -100,7 +100,8 @@ export async function resetPassword(actor: Express.AuthUser, id: string): Promis
   const temporaryPassword = `Temp@${randomInt(100000, 999999)}`;
   const passwordHash = await hashPassword(temporaryPassword);
   await transaction(async (tx) => {
-    await tx.user.update({ where: { id }, data: { passwordHash } });
+    // A new password also lifts a sign-in lock.
+    await tx.user.update({ where: { id }, data: { passwordHash, failedLogins: 0, lockedUntil: null } });
     await tx.refreshToken.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } });
     await logActivity(tx, actor, 'STAFF_UPDATED', 'staff', id, `Reset the password of ${user.name}`);
   });

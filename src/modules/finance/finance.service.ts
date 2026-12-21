@@ -21,6 +21,7 @@ import { getSettings } from '../settings/settings.service.js';
 import { logActivity, notify } from '../system/audit.js';
 import { installmentInclude, paymentInclude, toInstallment, toPayment } from './finance.mapper.js';
 import { ensureInstallmentStatuses } from './installment-status.js';
+import { refundInclude, toRefund } from './refunds.service.js';
 import { assertReceiptFree, nextReceiptNo } from './schedule.js';
 
 // ================================================================ installments
@@ -104,7 +105,7 @@ async function ledgerOf(orderWhere: Prisma.OrderWhereInput): Promise<Ledger> {
     select: { id: true, status: true, total: true, advance: true, deliveryCharge: true },
   });
   const ids = orders.map((o) => o.id);
-  const [installmentRows, paymentRows] = await Promise.all([
+  const [installmentRows, paymentRows, refundRows] = await Promise.all([
     prisma.installment.findMany({
       where: { orderId: { in: ids } },
       include: installmentInclude,
@@ -115,7 +116,9 @@ async function ledgerOf(orderWhere: Prisma.OrderWhereInput): Promise<Ledger> {
       include: paymentInclude,
       orderBy: { createdAt: 'desc' },
     }),
+    prisma.refund.findMany({ where: { orderId: { in: ids } }, include: refundInclude, orderBy: { createdAt: 'desc' } }),
   ]);
+  const refunds = refundRows.map(toRefund);
   const installments = installmentRows.map((row) => toInstallment(row, today));
   const payments = paymentRows.map(toPayment);
   const live = orders.filter((o) => o.status !== 'CANCELLED' && o.status !== 'REJECTED');
@@ -141,6 +144,8 @@ async function ledgerOf(orderWhere: Prisma.OrderWhereInput): Promise<Ledger> {
     nextDue: next ? { date: next.dueDate, amount: remainingOf(next) } : null,
     installments,
     payments,
+    refunded: sum(refunds, (r) => r.amount),
+    refunds,
   };
 }
 
@@ -184,9 +189,16 @@ export async function recordPayment(actor: Express.AuthUser, request: RecordPaym
         include: { order: true, customer: true },
       })) ?? fail(404, 'Installment not found');
     const dueDate = fromDbDate(stored.dueDate);
-    const fee = request.applyLateFee
-      ? lateFeeDue({ amount: stored.amount, lateFee: stored.lateFee, dueDate }, settings.lateFee, request.date)
-      : 0;
+    const feeDue = lateFeeDue(
+      { amount: stored.amount, lateFee: stored.lateFee, dueDate },
+      settings.lateFee,
+      request.date,
+    );
+    // Waiving a late fee that is due is a decision someone answers for: it needs a reason (M9).
+    if (feeDue > 0 && !request.applyLateFee && !request.note.trim()) {
+      fail(422, `A late fee of ${formatRs(feeDue)} is due. Add it, or write in the note why it is waived.`);
+    }
+    const fee = request.applyLateFee ? feeDue : 0;
     const lateFee = stored.lateFee + fee;
     const remaining = remainingOf({ amount: stored.amount, lateFee, paidAmount: stored.paidAmount });
     if (remaining === 0) fail(422, 'This installment is already paid.');
@@ -312,6 +324,9 @@ export async function summary(): Promise<FinanceSummary> {
     prisma.payment.findMany({ include: paymentInclude, orderBy: { createdAt: 'desc' }, take: 10 }),
   ]);
 
+  const refundedThisMonth = sumOf(
+    (await prisma.refund.aggregate({ where: { date: inMonth }, _sum: { amount: true } }))._sum.amount,
+  );
   const months = Array.from({ length: 6 }, (_, index) =>
     toDateKey(addMonths(fromDateKey(monthStart), index - 5)).slice(0, 7),
   );
@@ -333,6 +348,8 @@ export async function summary(): Promise<FinanceSummary> {
   return {
     collectedToday: sumOf(today$._sum.amount),
     collectedThisMonth: sumOf(month$._sum.amount),
+    refundedThisMonth,
+    netThisMonth: sumOf(month$._sum.amount) - refundedThisMonth,
     expectedThisMonth: sumOf(expected._sum.amount) + sumOf(expected._sum.lateFee),
     overdueTotal: sumOf(overdue._sum.amount) + sumOf(overdue._sum.lateFee) - sumOf(overdue._sum.paidAmount),
     overdueCount: overdue._count._all,

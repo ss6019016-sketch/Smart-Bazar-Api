@@ -52,6 +52,10 @@ const schema = z.object({
   CLOUDINARY_API_KEY: z.string().default(''),
   CLOUDINARY_API_SECRET: z.string().default(''),
   CLOUDINARY_FOLDER: z.string().default('smart-bazar'),
+  /** Vercel Blob public store for website images (written by `vercel storage connect`). */
+  BLOB_READ_WRITE_TOKEN: z.string().default(''),
+  /** Vercel Blob private store for CNIC and other order documents (connected with --prefix DOCUMENTS). */
+  DOCUMENTS_READ_WRITE_TOKEN: z.string().default(''),
   UPLOAD_DIR: z.string().default('uploads'),
   UPLOAD_MAX_MB: z.coerce.number().positive().max(50).default(5),
 

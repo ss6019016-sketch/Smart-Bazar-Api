@@ -155,7 +155,7 @@ async function writeChildren(tx: Tx, productId: string, input: ProductInputBody)
   });
 }
 
-function scalarData(input: ProductInputBody, slug: string) {
+function scalarData(input: ProductInputBody, slug: string, reserved = 0) {
   return {
     slug,
     sku: input.sku,
@@ -169,7 +169,7 @@ function scalarData(input: ProductInputBody, slug: string) {
     warranty: input.warranty,
     stockQuantity: input.stockQuantity,
     lowStockThreshold: input.lowStockThreshold,
-    stockStatus: stockStatusFor(input.stockQuantity, input.lowStockThreshold),
+    stockStatus: stockStatusFor(input.stockQuantity - reserved, input.lowStockThreshold),
     isActive: input.isActive,
     seoTitle: input.seo.title || input.name,
     seoDescription: input.seo.description || input.shortDescription,
@@ -212,9 +212,12 @@ export async function create(actor: Express.AuthUser, input: ProductInputBody): 
 export async function update(actor: Express.AuthUser, id: string, input: ProductInputBody): Promise<AdminProduct> {
   return transaction(async (tx) => {
     const existing = (await tx.product.findFirst({ where: { id, deletedAt: null } })) ?? fail(404, 'Product not found');
+    if (input.stockQuantity < existing.reservedQuantity) {
+      fail(422, `${existing.reservedQuantity} units are held for approved orders: stock cannot go below that.`);
+    }
     const slug = slugify(input.slug || input.name);
     await assertUnique(tx, input.sku, slug, id);
-    const data = scalarData(input, slug);
+    const data = scalarData(input, slug, existing.reservedQuantity);
     await tx.product.update({
       where: { id },
       data: { ...data, brandId: await brandId(tx, input.brand), categoryId: await categoryId(tx, input.categorySlug) },
@@ -401,8 +404,11 @@ export async function importRows(actor: Express.AuthUser, rows: ImportRowInput[]
             brandId: brand,
             categoryId: category,
             price: row.price,
-            stockQuantity: row.stockQuantity,
-            stockStatus: stockStatusFor(row.stockQuantity, existing.lowStockThreshold),
+            stockQuantity: Math.max(row.stockQuantity, existing.reservedQuantity),
+            stockStatus: stockStatusFor(
+              Math.max(row.stockQuantity, existing.reservedQuantity) - existing.reservedQuantity,
+              existing.lowStockThreshold,
+            ),
             isActive: row.isActive,
           },
         });

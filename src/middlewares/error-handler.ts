@@ -44,7 +44,8 @@ function toHttpError(error: unknown): HttpError {
 export function errorHandler(error: unknown, req: Request, res: Response, _next: NextFunction): void {
   const httpError = toHttpError(error);
   if (httpError.statusCode >= 500) {
-    logger.error({ err: error, method: req.method, url: req.originalUrl }, 'Unhandled error');
+    // Path only: the query string can hold an order token or a phone number.
+    logger.error({ err: error, method: req.method, path: req.originalUrl.split('?')[0] }, 'Unhandled error');
   }
   const body: ErrorBody = { statusCode: httpError.statusCode, message: httpError.message };
   if (httpError.errors?.length) body.errors = httpError.errors;

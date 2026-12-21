@@ -18,8 +18,10 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     tiktok: 'https://tiktok.com/',
     youtube: 'https://youtube.com/',
   },
+  showRatings: false,
   announcement: {
-    enabled: true,
+    // Off until there is a real offer to announce.
+    enabled: false,
     text: 'Year End Mega Sale: Rs 0 advance on selected mobiles. Free delivery nationwide.',
   },
   deliveryCities: [
@@ -41,12 +43,12 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   defaultTenures: [9, 10, 11, 12],
   defaultAdvancePercent: 15,
   markup: { basePercent: 7, perMonthPercent: 1.5 },
-  lateFee: { enabled: true, type: 'FIXED', value: 500, graceDays: 3 },
+  lateFee: { enabled: true, type: 'FIXED', value: 500, graceDays: 3, maxAmount: 0, charity: false },
   seo: {
     title: 'Smart Bazar | Electronics on Easy Monthly Installments in Pakistan',
     description:
       'Buy mobiles, laptops, LED TVs, refrigerators, washing machines and home appliances on easy monthly installments. ' +
-      'Easy verification, no bank account or card required, free and fast delivery across Pakistan.',
+      'Easy verification, no bank account or card required, fast delivery across Pakistan.',
   },
   whatsappTemplates: {
     ORDER_RECEIVED:

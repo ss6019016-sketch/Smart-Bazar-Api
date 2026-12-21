@@ -70,7 +70,10 @@ export interface ProductSeo {
 /** Product as managed in the admin panel (public endpoints return the `Product` subset). */
 export interface AdminProduct extends Product {
   sku: string;
+  /** Units on the shelf. */
   stockQuantity: number;
+  /** Units held for approved orders not dispatched yet (available = stockQuantity - reservedQuantity). */
+  reservedQuantity: number;
   lowStockThreshold: number;
   /** Hidden products are not returned by public endpoints. */
   isActive: boolean;
@@ -81,7 +84,7 @@ export interface AdminProduct extends Product {
 /** Body of POST /admin/products and PUT /admin/products/:id. Derived fields are computed by the server. */
 export type ProductInput = Omit<
   AdminProduct,
-  'id' | 'stockStatus' | 'createdAt' | 'updatedAt' | 'rating' | 'reviewCount'
+  'id' | 'stockStatus' | 'createdAt' | 'updatedAt' | 'rating' | 'reviewCount' | 'reservedQuantity'
 >;
 
 /** Lightweight shape used by the live search dropdown. */

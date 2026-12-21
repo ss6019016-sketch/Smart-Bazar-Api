@@ -28,6 +28,7 @@ export interface SeedSummary {
 const TABLES = [
   'RefreshToken',
   'FollowUp',
+  'Refund',
   'Payment',
   'Installment',
   'Document',
@@ -426,6 +427,17 @@ export async function seedDatabase(prisma: PrismaClient, options: SeedOptions = 
             byName: m.byName,
           })),
       });
+
+      // Approved, not yet dispatched orders hold their stock (as the workflow does), never more than is on the shelf.
+      await tx.$executeRaw`
+        UPDATE "Product" p SET "reservedQuantity" = LEAST(p."stockQuantity", held.qty)
+        FROM (
+          SELECT i."productId", SUM(i."quantity")::int AS qty FROM "OrderItem" i
+          JOIN "Order" o ON o."id" = i."orderId"
+          WHERE o."status" = 'APPROVED' AND i."productId" IS NOT NULL
+          GROUP BY i."productId"
+        ) held
+        WHERE p."id" = held."productId"`;
 
       // ------------------------------------------------------------ system
       await tx.notification.createMany({

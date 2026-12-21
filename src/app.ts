@@ -29,13 +29,19 @@ import { productRoutes } from './modules/products/products.routes.js';
 import { adminSettingsRoutes, publicSettingsRoutes } from './modules/settings/settings.routes.js';
 import { staffRoutes } from './modules/staff/staff.routes.js';
 import { demoRoutes, health } from './modules/system/system.routes.js';
+import { contactAdminRoutes } from './modules/contact/contact-admin.routes.js';
+import { documentRoutes } from './modules/uploads/documents.routes.js';
 import { uploadRoutes } from './modules/uploads/uploads.routes.js';
 
 /** The API lives under /api (the frontend's apiBaseUrl). /api/v1 is kept as an alias. */
 export const API_PREFIX = '/api';
 export const API_PREFIX_V1 = '/api/v1';
 
+/** The request path without its query string (used in the request log). */
+morgan.token('path', (req) => (req as { originalUrl?: string }).originalUrl?.split('?')[0] ?? '');
+
 /** Builds the Express application (no listening: server.ts and the tests do that). */
+
 export function createApp(): Express {
   const app = express();
   app.disable('x-powered-by');
@@ -68,7 +74,12 @@ export function createApp(): Express {
   );
   app.use(express.json({ limit: '2mb' }));
   if (!isTest) {
-    app.use(morgan('short', { stream: { write: (line) => logger.info(line.trim()) } }));
+    // Path without the query string: searches and filters can hold phone or CNIC numbers.
+    app.use(
+      morgan(':method :path :status :res[content-length] - :response-time ms', {
+        stream: { write: (line) => logger.info(line.trim()) },
+      }),
+    );
   }
 
   app.get('/health', health);
@@ -124,6 +135,8 @@ export function createApp(): Express {
   admin.use('/activity', activityRoutes);
   admin.use('/notifications', notificationRoutes);
   admin.use('/uploads', uploadRoutes);
+  admin.use('/documents', documentRoutes);
+  admin.use('/contact-messages', contactAdminRoutes);
   admin.use('/demo', demoRoutes);
   admin.use('/', financeRoutes);
   admin.use('/', insightsRoutes);

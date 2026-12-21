@@ -200,7 +200,7 @@ export interface InternalNote {
   text: string;
 }
 
-export const ORDER_FLAGS = ['BLACKLISTED_CUSTOMER', 'DUPLICATE_CUSTOMER'] as const;
+export const ORDER_FLAGS = ['BLACKLISTED_CUSTOMER', 'DUPLICATE_CUSTOMER', 'ADDRESS_CHANGED'] as const;
 export type OrderFlag = (typeof ORDER_FLAGS)[number];
 
 /** Full order as seen in the admin panel. */

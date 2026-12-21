@@ -18,6 +18,7 @@ import { normaliseCnic, normalisePhone } from '../../utils/text.js';
 import { ensureInstallmentStatuses } from '../finance/installment-status.js';
 import { logActivity } from '../system/audit.js';
 import { matchesFor } from './customer-match.js';
+import { documentUrl } from '../uploads/document-url.js';
 
 const customerInclude = { notes: { orderBy: { at: 'desc' } } } satisfies Prisma.CustomerInclude;
 type CustomerRow = Prisma.CustomerGetPayload<{ include: typeof customerInclude }>;
@@ -155,7 +156,7 @@ export async function profile(id: string): Promise<CustomerProfile> {
       id: d.id,
       kind: d.kind as DocumentKind,
       name: d.name,
-      url: d.url,
+      url: documentUrl(d),
       uploadedAt: d.uploadedAt.toISOString(),
       uploadedBy: d.uploadedBy,
       orderNumber: d.order.orderNumber,

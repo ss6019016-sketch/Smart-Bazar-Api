@@ -36,3 +36,18 @@ export const followUpSchema = {
 
 export const paymentIdSchema = { params: idParam('paymentId') };
 export const customerLedgerSchema = { params: idParam('customerId') };
+
+export const recordRefundSchema = {
+  params: z.object({ orderNumber: z.string().trim().toUpperCase().min(1).max(30) }),
+  body: z.object({
+    amount: z
+      .number({ message: 'Enter an amount in whole rupees above 0.' })
+      .int('Enter an amount in whole rupees above 0.')
+      .min(1, 'Enter an amount in whole rupees above 0.')
+      .max(100_000_000),
+    method: z.enum(PAYMENT_METHODS, { message: 'Choose how the money was given back.' }),
+    date: dateKey('Choose the refund date.'),
+    receiptNo: z.string().trim().max(40).default(''),
+    reason: z.string().trim().min(3, 'Write why the money is given back.').max(500),
+  }),
+};

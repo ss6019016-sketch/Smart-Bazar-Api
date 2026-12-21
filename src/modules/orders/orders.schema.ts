@@ -6,6 +6,7 @@ import {
   ORDER_STATUSES,
   PAYMENT_METHODS,
 } from '../../contracts/index.js';
+import { isValidPrivateRef } from '../uploads/uploads.service.js';
 import { cnic, dateKey, optionalQuery, pageQuery, pkMobile, queryInt } from '../../utils/zod.js';
 
 const orderNumber = z.string().trim().toUpperCase().min(1, 'Enter the order number.').max(30);
@@ -135,7 +136,13 @@ export const documentSchema = {
   body: z.object({
     kind: z.enum(DOCUMENT_KINDS),
     name: z.string().trim().min(1).max(200),
-    url: z.string().trim().min(1).max(2000),
+    // A private reference from POST /admin/uploads?purpose=document, or (older documents) an https link.
+    url: z
+      .string()
+      .trim()
+      .min(1)
+      .max(2000)
+      .refine((url) => isValidPrivateRef(url) || /^https?:\/\//.test(url), 'Upload the document first.'),
   }),
 };
 

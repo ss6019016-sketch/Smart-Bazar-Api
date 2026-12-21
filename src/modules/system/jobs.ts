@@ -5,6 +5,7 @@ import { addDays, endOfDayExclusive, fromDateKey, todayKey, toDateKey } from '..
 import { formatRs } from '../../utils/text.js';
 import { ensureInstallmentStatuses } from '../finance/installment-status.js';
 import { notify } from './audit.js';
+import { purgeExpiredRateLimits } from '../../middlewares/rate-limit-store.js';
 
 let checkedFor = '';
 
@@ -53,7 +54,10 @@ export async function runDailyJobs(): Promise<void> {
     return true;
   });
   checkedFor = today;
-  if (claimed) logger.info({ day: today }, 'Daily jobs ran');
+  if (claimed) {
+    const purged = await purgeExpiredRateLimits();
+    logger.info({ day: today, purgedRateLimits: purged }, 'Daily jobs ran');
+  }
 }
 
 /** Forget the cached day (tests and the demo reset). */

@@ -10,7 +10,9 @@ const KEY = 'site';
 export async function getSettings(db: Db = prisma): Promise<SiteSettings> {
   const row = await db.siteSetting.findUnique({ where: { key: KEY } });
   const stored = (row?.value ?? {}) as Partial<SiteSettings>;
-  return { ...structuredClone(DEFAULT_SETTINGS), ...stored };
+  const defaults = structuredClone(DEFAULT_SETTINGS);
+  // Nested objects are merged too, so settings saved before a field existed get its default.
+  return { ...defaults, ...stored, lateFee: { ...defaults.lateFee, ...stored.lateFee } };
 }
 
 export async function updateSettings(actor: Express.AuthUser, settings: SiteSettings): Promise<SiteSettings> {
