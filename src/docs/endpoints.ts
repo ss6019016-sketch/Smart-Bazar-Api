@@ -547,6 +547,15 @@ export const ENDPOINTS: EndpointInfo[] = [
     201,
   ),
   e(
+    'post',
+    '/admin/uploads/from-url',
+    'Admin: catalog',
+    'Download a public PNG/JPG/WEBP picture by link (at most 4 MB); the panel then uploads it',
+    'signed in',
+    'image bytes',
+    '{ url }',
+  ),
+  e(
     'get',
     '/admin/contact-messages',
     'Admin: content',

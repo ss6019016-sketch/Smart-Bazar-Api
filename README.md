@@ -375,6 +375,7 @@ The base path is `/api` (the frontend's `apiBaseUrl`); `/api/v1` is an alias tha
 | GET    | `/admin/inventory/movements`           | products.view                             | `Page<StockMovement>`   |
 | GET    | `/admin/inventory/low-stock`           | products.view                             | `AdminProduct[]`        |
 | POST   | `/admin/uploads`                       | signed in                                 | `{ url }` (201)         |
+| POST   | `/admin/uploads/from-url`              | signed in                                 | image bytes             |
 
 ### Admin: insights
 
