@@ -1,6 +1,11 @@
 import type { Db } from '../../prisma/client.js';
 
-type DealProductBadges = { badgeImage: string; products: readonly { id: string }[] };
+export interface CampaignProductOffer {
+  badgeImage: string;
+  discountPercent: number;
+}
+
+type DealProductOffers = CampaignProductOffer & { products: readonly { id: string }[] };
 
 /** The campaign running now (the one ending first when several overlap), with its product ids. */
 export async function activeDeal(db: Db, now = new Date()) {
@@ -11,26 +16,26 @@ export async function activeDeal(db: Db, now = new Date()) {
   });
 }
 
-export function campaignProductBadges(deals: readonly DealProductBadges[]): Map<string, string> {
-  const badges = new Map<string, string>();
+export function campaignProductOffers(deals: readonly DealProductOffers[]): Map<string, CampaignProductOffer> {
+  const offers = new Map<string, CampaignProductOffer>();
   for (const deal of deals) {
     for (const product of deal.products) {
-      if (!badges.has(product.id)) {
-        badges.set(product.id, deal.badgeImage);
+      if (!offers.has(product.id)) {
+        offers.set(product.id, { badgeImage: deal.badgeImage, discountPercent: deal.discountPercent });
       }
     }
   }
-  return badges;
+  return offers;
 }
 
 /** Products from every running campaign, preferring the campaign that ends first if they overlap. */
-export async function activeDealProductBadges(db: Db, now = new Date()): Promise<Map<string, string>> {
+export async function activeDealProductOffers(db: Db, now = new Date()): Promise<Map<string, CampaignProductOffer>> {
   const deals = await db.deal.findMany({
     where: { isActive: true, startsAt: { lte: now }, endsAt: { gt: now } },
     orderBy: [{ endsAt: 'asc' }, { id: 'asc' }],
-    select: { badgeImage: true, products: { select: { id: true } } },
+    select: { badgeImage: true, discountPercent: true, products: { select: { id: true } } },
   });
-  return campaignProductBadges(deals);
+  return campaignProductOffers(deals);
 }
 
 /** The "Mega Deal" badge on the product form adds or removes the product from the running campaign. */

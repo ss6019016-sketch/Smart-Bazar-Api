@@ -1,5 +1,6 @@
 import type { AdminProduct, InstallmentPlan, Product, ProductTag, SpecGroup } from '../../contracts/index.js';
 import type { Prisma } from '../../generated/prisma/client.js';
+import type { CampaignProductOffer } from './deals.js';
 
 export const productInclude = {
   brand: { select: { name: true } },
@@ -77,9 +78,9 @@ export function toAdminProduct(row: ProductRow): AdminProduct {
  * The public `Product`: admin fields removed, and the "mega-deal" badge shown only while the product
  * is in the running deal campaign.
  */
-export function toPublicProduct(row: ProductRow, dealBadges: ReadonlyMap<string, string>): Product {
+export function toPublicProduct(row: ProductRow, dealOffers: ReadonlyMap<string, CampaignProductOffer>): Product {
   const tags = (row.tags as ProductTag[]).filter((tag) => tag !== 'mega-deal');
-  const isInActiveDeal = dealBadges.has(row.id);
+  const offer = dealOffers.get(row.id);
   const product: Product = {
     id: row.id,
     slug: row.slug,
@@ -94,13 +95,16 @@ export function toPublicProduct(row: ProductRow, dealBadges: ReadonlyMap<string,
     installmentPlans: toPlans(row.installmentPlans),
     stockStatus: row.stockStatus,
     specs: toSpecGroups(row.specs),
-    tags: isInActiveDeal ? ['mega-deal', ...tags] : tags,
+    tags: offer ? ['mega-deal', ...tags] : tags,
     rating: row.rating,
     reviewCount: row.reviewCount,
     warranty: row.warranty,
     createdAt: row.createdAt.toISOString(),
   };
-  if (isInActiveDeal) product.campaignBadgeImage = dealBadges.get(row.id) ?? '';
+  if (offer) {
+    product.campaignBadgeImage = offer.badgeImage;
+    product.campaignDiscountPercent = offer.discountPercent;
+  }
   if (row.oldPrice !== null) product.oldPrice = row.oldPrice;
   return product;
 }

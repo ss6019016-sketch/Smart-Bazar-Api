@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { campaignProductBadges } from '../src/modules/catalog/deals.js';
+import { campaignProductOffers } from '../src/modules/catalog/deals.js';
 
-describe('campaign product badges', () => {
+describe('campaign product offers', () => {
   it('includes products from every active campaign and prefers the first campaign on overlap', () => {
-    const badges = campaignProductBadges([
-      { badgeImage: 'early-sale.png', products: [{ id: 'shared' }, { id: 'first' }] },
-      { badgeImage: 'later-sale.png', products: [{ id: 'second' }, { id: 'shared' }] },
+    const offers = campaignProductOffers([
+      { badgeImage: 'early-sale.png', discountPercent: 20, products: [{ id: 'shared' }, { id: 'first' }] },
+      { badgeImage: 'later-sale.png', discountPercent: 40, products: [{ id: 'second' }, { id: 'shared' }] },
     ]);
 
-    expect([...badges.keys()]).toEqual(['shared', 'first', 'second']);
-    expect(badges.get('shared')).toBe('early-sale.png');
-    expect(badges.get('second')).toBe('later-sale.png');
+    expect([...offers.keys()]).toEqual(['shared', 'first', 'second']);
+    expect(offers.get('shared')).toEqual({ badgeImage: 'early-sale.png', discountPercent: 20 });
+    expect(offers.get('second')).toEqual({ badgeImage: 'later-sale.png', discountPercent: 40 });
   });
 });

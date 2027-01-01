@@ -277,6 +277,8 @@ The base path is `/api` (the frontend's `apiBaseUrl`); `/api/v1` is an alias tha
 | GET    | `/pages`                  | public | `PagesContent`                 |
 | POST   | `/contact`                | public | `ContactReceipt` (201)         |
 
+Public product responses include `campaignBadgeImage` and `campaignDiscountPercent` for products in active campaigns. The percentage is a promotional label only; it does not change product or installment prices. If a product belongs to overlapping campaigns, the one ending first supplies its offer.
+
 ### Orders (public)
 
 | Method | Path                   | Access | Returns       |

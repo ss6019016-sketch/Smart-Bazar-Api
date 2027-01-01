@@ -57,6 +57,8 @@ export interface Product {
   tags: ProductTag[];
   /** Active campaign logo for this product; empty when its campaign has no uploaded logo. */
   campaignBadgeImage?: string;
+  /** Campaign's configured promotional label; does not alter product or installment prices. */
+  campaignDiscountPercent?: number;
   rating: number;
   reviewCount: number;
   warranty: string;
@@ -86,7 +88,15 @@ export interface AdminProduct extends Product {
 /** Body of POST /admin/products and PUT /admin/products/:id. Derived fields are computed by the server. */
 export type ProductInput = Omit<
   AdminProduct,
-  'id' | 'stockStatus' | 'createdAt' | 'updatedAt' | 'rating' | 'reviewCount' | 'reservedQuantity'
+  | 'id'
+  | 'stockStatus'
+  | 'createdAt'
+  | 'updatedAt'
+  | 'rating'
+  | 'reviewCount'
+  | 'reservedQuantity'
+  | 'campaignBadgeImage'
+  | 'campaignDiscountPercent'
 >;
 
 /** Lightweight shape used by the live search dropdown. */

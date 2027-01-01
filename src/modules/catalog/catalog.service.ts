@@ -14,7 +14,7 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import { prisma } from '../../prisma/client.js';
 import { fail } from '../../utils/http-error.js';
 import { adminCategories, categoryWithChildren, toPublicCategory } from '../categories/category.mapper.js';
-import { activeDeal, activeDealProductBadges } from './deals.js';
+import { activeDeal, activeDealProductOffers } from './deals.js';
 import { featuredPlan, productInclude, publicProductWhere, toPublicProduct } from './product.mapper.js';
 
 const DEFAULT_PAGE_SIZE = 12;
@@ -57,12 +57,12 @@ const popularity = (p: RankedRow): number =>
  * the matching rows, then the page is loaded in full.
  */
 export async function listProducts(query: ProductQuery): Promise<ProductListResponse<Product>> {
-  const dealBadges = await activeDealProductBadges(prisma);
+  const dealOffers = await activeDealProductOffers(prisma);
   const slugs = query.category ? await categoryWithChildren(prisma, query.category) : null;
   const tagFilter: Prisma.ProductWhereInput | null = !query.tag
     ? null
     : query.tag === 'mega-deal'
-      ? { id: { in: [...dealBadges.keys()] } }
+      ? { id: { in: [...dealOffers.keys()] } }
       : { tags: { has: query.tag } };
 
   const base = await prisma.product.findMany({
@@ -125,7 +125,7 @@ export async function listProducts(query: ProductQuery): Promise<ProductListResp
   return {
     items: ids.flatMap((id) => {
       const row = byId.get(id);
-      return row ? [toPublicProduct(row, dealBadges)] : [];
+      return row ? [toPublicProduct(row, dealOffers)] : [];
     }),
     total: filtered.length,
     page,
@@ -139,11 +139,11 @@ export async function listProducts(query: ProductQuery): Promise<ProductListResp
 }
 
 export async function productBySlug(slug: string): Promise<Product> {
-  const [row, dealIds] = await Promise.all([
+  const [row, dealOffers] = await Promise.all([
     prisma.product.findFirst({ where: { ...publicProductWhere, slug }, include: productInclude }),
-    activeDealProductBadges(prisma),
+    activeDealProductOffers(prisma),
   ]);
-  return row ? toPublicProduct(row, dealIds) : fail(404, 'Product not found');
+  return row ? toPublicProduct(row, dealOffers) : fail(404, 'Product not found');
 }
 
 /** Same category, ranked by same brand first, then by closest price. */
@@ -153,19 +153,19 @@ export async function relatedProducts(slug: string, limit: number): Promise<Prod
     select: { id: true, categoryId: true, price: true, brand: { select: { name: true } } },
   });
   if (!product) return [];
-  const [rows, dealIds] = await Promise.all([
+  const [rows, dealOffers] = await Promise.all([
     prisma.product.findMany({
       where: { ...publicProductWhere, categoryId: product.categoryId, id: { not: product.id } },
       include: productInclude,
     }),
-    activeDealProductBadges(prisma),
+    activeDealProductOffers(prisma),
   ]);
   const score = (p: (typeof rows)[number]) =>
     (p.brand.name === product.brand.name ? 2 : 0) - Math.abs(p.price - product.price) / Math.max(product.price, 1);
   return rows
     .sort((a, b) => score(b) - score(a))
     .slice(0, limit)
-    .map((row) => toPublicProduct(row, dealIds));
+    .map((row) => toPublicProduct(row, dealOffers));
 }
 
 export async function suggestions(term: string, limit: number): Promise<ProductSuggestion[]> {
