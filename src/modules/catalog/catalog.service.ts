@@ -14,7 +14,7 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import { prisma } from '../../prisma/client.js';
 import { fail } from '../../utils/http-error.js';
 import { adminCategories, categoryWithChildren, toPublicCategory } from '../categories/category.mapper.js';
-import { activeDeal, activeDealIds } from './deals.js';
+import { activeDeal, activeDealProductBadges } from './deals.js';
 import { featuredPlan, productInclude, publicProductWhere, toPublicProduct } from './product.mapper.js';
 
 const DEFAULT_PAGE_SIZE = 12;
@@ -57,12 +57,12 @@ const popularity = (p: RankedRow): number =>
  * the matching rows, then the page is loaded in full.
  */
 export async function listProducts(query: ProductQuery): Promise<ProductListResponse<Product>> {
-  const dealIds = await activeDealIds(prisma);
+  const dealBadges = await activeDealProductBadges(prisma);
   const slugs = query.category ? await categoryWithChildren(prisma, query.category) : null;
   const tagFilter: Prisma.ProductWhereInput | null = !query.tag
     ? null
     : query.tag === 'mega-deal'
-      ? { id: { in: [...dealIds] } }
+      ? { id: { in: [...dealBadges.keys()] } }
       : { tags: { has: query.tag } };
 
   const base = await prisma.product.findMany({
@@ -125,7 +125,7 @@ export async function listProducts(query: ProductQuery): Promise<ProductListResp
   return {
     items: ids.flatMap((id) => {
       const row = byId.get(id);
-      return row ? [toPublicProduct(row, dealIds)] : [];
+      return row ? [toPublicProduct(row, dealBadges)] : [];
     }),
     total: filtered.length,
     page,
@@ -141,7 +141,7 @@ export async function listProducts(query: ProductQuery): Promise<ProductListResp
 export async function productBySlug(slug: string): Promise<Product> {
   const [row, dealIds] = await Promise.all([
     prisma.product.findFirst({ where: { ...publicProductWhere, slug }, include: productInclude }),
-    activeDealIds(prisma),
+    activeDealProductBadges(prisma),
   ]);
   return row ? toPublicProduct(row, dealIds) : fail(404, 'Product not found');
 }
@@ -158,7 +158,7 @@ export async function relatedProducts(slug: string, limit: number): Promise<Prod
       where: { ...publicProductWhere, categoryId: product.categoryId, id: { not: product.id } },
       include: productInclude,
     }),
-    activeDealIds(prisma),
+    activeDealProductBadges(prisma),
   ]);
   const score = (p: (typeof rows)[number]) =>
     (p.brand.name === product.brand.name ? 2 : 0) - Math.abs(p.price - product.price) / Math.max(product.price, 1);
@@ -241,5 +241,6 @@ export async function activeSale(): Promise<SaleCampaign | null> {
     link: DEAL_LINK,
     discountPercent: deal.discountPercent,
     bannerImage: deal.bannerImage,
+    badgeImage: deal.badgeImage,
   };
 }

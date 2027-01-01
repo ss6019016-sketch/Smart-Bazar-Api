@@ -55,6 +55,8 @@ export interface Product {
   stockStatus: StockStatus;
   specs: SpecGroup[];
   tags: ProductTag[];
+  /** Active campaign logo for this product; empty when its campaign has no uploaded logo. */
+  campaignBadgeImage?: string;
   rating: number;
   reviewCount: number;
   warranty: string;

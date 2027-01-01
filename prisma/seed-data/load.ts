@@ -216,6 +216,7 @@ export async function seedDatabase(prisma: PrismaClient, options: SeedOptions = 
             endsAt: new Date(deal.endsAt),
             discountPercent: deal.discountPercent,
             bannerImage: deal.bannerImage,
+            badgeImage: deal.badgeImage,
             isActive: deal.isActive,
             products: { connect: deal.productIds.filter((id) => productIds.has(id)).map((id) => ({ id })) },
           },

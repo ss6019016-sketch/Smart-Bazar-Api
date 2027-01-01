@@ -18,6 +18,7 @@ function toCampaign(deal: DealRow): AdminCampaign {
     discountPercent: deal.discountPercent,
     productIds: deal.products.map((p) => p.id),
     bannerImage: deal.bannerImage,
+    badgeImage: deal.badgeImage,
     isActive: deal.isActive,
   };
 }
@@ -45,6 +46,7 @@ export async function save(actor: Express.AuthUser, id: string | null, input: Ca
       endsAt: new Date(input.endsAt),
       discountPercent: input.discountPercent,
       bannerImage: input.bannerImage,
+      badgeImage: input.badgeImage,
       isActive: input.isActive,
     };
     const connect = products.map((p) => ({ id: p.id }));

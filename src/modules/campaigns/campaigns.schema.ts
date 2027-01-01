@@ -14,6 +14,7 @@ export const campaignInput = z
       .max(90, 'Discount must be between 0 and 90%.'),
     productIds: z.array(z.string().min(1).max(100)).max(500).default([]),
     bannerImage: z.string().trim().max(2000).default(''),
+    badgeImage: z.string().trim().max(2000).default(''),
     isActive: z.boolean().default(true),
   })
   .refine((c) => new Date(c.endsAt) > new Date(c.startsAt), {

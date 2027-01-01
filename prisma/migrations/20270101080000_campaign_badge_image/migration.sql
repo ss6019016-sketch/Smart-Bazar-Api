@@ -1,0 +1,1 @@
+ALTER TABLE "Deal" ADD COLUMN "badgeImage" TEXT NOT NULL DEFAULT '';

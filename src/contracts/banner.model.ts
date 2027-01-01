@@ -49,6 +49,8 @@ export interface SaleCampaign {
   /** "Up to X% off" label; 0 hides it. */
   discountPercent?: number;
   bannerImage?: string;
+  /** Optional uploaded campaign mark shown in the countdown and deal cards. */
+  badgeImage?: string;
 }
 
 /** Deal campaign as managed in the admin panel. */
@@ -58,6 +60,7 @@ export interface AdminCampaign extends SaleCampaign {
   /** Products shown in the deals section (also returned for `tag=mega-deal`). */
   productIds: string[];
   bannerImage: string;
+  badgeImage: string;
   isActive: boolean;
 }
 

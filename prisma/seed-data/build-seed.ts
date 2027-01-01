@@ -180,7 +180,7 @@ export function buildSeed(now: Date): DbSchema {
   const campaigns = [
     {
       id: 'cmp-1',
-      title: 'Year End Mega Deals',
+      title: '12.12 YEAR END DEALS',
       subtitle: 'Limited stock at special installment prices. Grab yours before the timer runs out.',
       startsAt: addDays(now, -5).toISOString(),
       endsAt: saleEnd.toISOString(),
@@ -188,6 +188,7 @@ export function buildSeed(now: Date): DbSchema {
       discountPercent: 15,
       productIds: products.filter((p) => p.tags.includes('mega-deal')).map((p) => p.id),
       bannerImage: '',
+      badgeImage: '',
       isActive: true,
     },
   ];
